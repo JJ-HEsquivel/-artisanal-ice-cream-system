@@ -216,6 +216,13 @@ const CATS = {
   empanadas:'Compra de empanadas', sueldos:'Sueldos personal', reparaciones:'Roturas y reparaciones',
   otros:'Otros gastos'
 };
+function colaboradoresDemo(pago){
+  return [['user1','1234'],['user2','4321'],['user3','1234'],['user4','4321']]
+    .map(([usuario,clave])=>{
+      const sal='demo-'+usuario;
+      return {id:sal,nombre:usuario,usuario,telefono:'',pago,sal,hash:sha256(sal+'|'+clave)};
+    });
+}
 const defaults = () => ({
   config:{
     negocio:'Heladería Artesanal',
@@ -230,8 +237,8 @@ const defaults = () => ({
     pagoDiario:110,
     fijos:[{id:'f1',nombre:'Alquiler',monto:800},{id:'f2',nombre:'Agua',monto:10},{id:'f3',nombre:'Luz',monto:40}]
   },
-  // colaboradores: los crea la administradora con usuario y contraseña (Personal)
-  empleados:[],
+  empleados:colaboradoresDemo(110),
+  colaboradoresDemoInicializados:true,
   ventas:[], pedidos:[], cajas:[], produccion:[], gastos:[], sobrantes:[], activos:[], incidencias:[]
 });
 let S = load();
@@ -239,6 +246,14 @@ function load(){
   try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d){ const b=defaults(); d.config=Object.assign(b.config,d.config);
     // lo cancelado no se guarda: se limpia lo que haya quedado de versiones anteriores
     d.pedidos=(d.pedidos||[]).filter(p=>p.estado!=='cancelado').map(p=>({...p,items:p.items.filter(i=>!i.cancelado)}));
+    if(!d.colaboradoresDemoInicializados){
+      const usuarios=new Set([d.config.admin.usuario,...(d.empleados||[]).map(e=>e.usuario||'')]
+        .map(usuario=>usuario.toLowerCase()));
+      d.empleados=[...(d.empleados||[]),...colaboradoresDemo(d.config.pagoDiario)
+        .filter(e=>!usuarios.has(e.usuario))];
+      d.colaboradoresDemoInicializados=true;
+      try{ localStorage.setItem(KEY,JSON.stringify(d)); }catch(e){}
+    }
     return Object.assign(b,d); } }catch(e){}
   return defaults();
 }
@@ -327,7 +342,7 @@ const permitido = t => (TABS.find(x=>x[0]===t)||[])[2]?.includes(rol==='admin'?'
 
 /* ================== SESIÓN ==================
    Enlace normal → inicio de sesión de colaboradores. Enlace con #admin → inicio de sesión de administración.
-   No hay registro: las cuentas de colaboradores las crea la administradora en Personal. */
+   Las cuentas de demo vienen precargadas. Se pueden gestionar en Personal. */
 const enlaceAdmin = () => /^#\/?admin$/i.test(location.hash);
 function sesion(){
   try{ const s=JSON.parse(dev.get('heladeria_sesion'));
